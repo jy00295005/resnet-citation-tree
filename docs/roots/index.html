@@ -201,13 +201,13 @@ scene.add(new THREE.LineSegments(g3,lmat));
 // highlight state
 let focus=null; // set of node indices or null
 function paint(){
- D.nodes.forEach((d,i)=>{const on=!focus||focus.has(i);al[i]=on?1:0.1;sz[i]=(rootSize(d)||2.2+Math.log10(d.c)*1.15)*(focus&&on?1.25:1)});
+ D.nodes.forEach((d,i)=>{const on=!focus||focus.has(i);al[i]=on?1:(d.l===0?0.55:0.38);sz[i]=(rootSize(d)||2.2+Math.log10(d.c)*1.15)*(focus&&on?1.25:1)});
  g1.attributes.a.needsUpdate=g1.attributes.size.needsUpdate=true;
- for(let j=0;j<owner.length;j++){const o=owner[j];if(o>=0)sA[j]=(!focus||focus.has(o))?(D.nodes[o].l===0?0.35:0.55):0.04}
+ for(let j=0;j<owner.length;j++){const o=owner[j];if(o>=0)sA[j]=(!focus||focus.has(o))?(D.nodes[o].l===0?0.35:0.55):(D.nodes[o].l===0?0.2:0.16)}
  g2.attributes.a.needsUpdate=true;
  for(let s=0;s<eo.length;s++){const [a,b]=D.edges[eo[s]];const A=byId[a],B=byId[b];
   const on=!focus||(focus.has(A.i)&&focus.has(B.i));const c=B.l===0?gold:base[A.i];
-  const k=on?(focus?(A.l===B.l?0.3:0.55):(B.l===0?0.2:A.l===B.l?0.035:0.13)):0.01;eA[s*3]=c.r*k;eA[s*3+1]=c.g*k;eA[s*3+2]=c.b*k}
+  const k=on?(focus?(A.l===B.l?0.2:0.42):(B.l===0?0.2:A.l===B.l?0.035:0.13)):(B.l===0?0.08:A.l===B.l?0.012:0.045);eA[s*3]=c.r*k;eA[s*3+1]=c.g*k;eA[s*3+2]=c.b*k}
  g3.attributes.col.needsUpdate=true;
  actE=focus?D.edges.map((e,k)=>k).filter(k=>focus.has(byId[D.edges[k][0]].i)&&focus.has(byId[D.edges[k][1]].i)):[];
 }
