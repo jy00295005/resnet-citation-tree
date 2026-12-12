@@ -90,6 +90,7 @@ body.rec header{padding:22px 26px}
 .note{font-size:12px;color:#6d7690;pointer-events:auto}
 @media (max-width:640px){header{padding:14px}header p{display:none}.figs b{font-size:18px}.chip{min-height:32px;padding:4px 10px;font-size:12px}}
 </style>
+<div id="end">jy00295005.github.io/resnet-citation-tree/roots</div>
 <div id="ui">
 <div id="card" role="dialog" aria-live="polite"><button id="x" aria-label="Close">×</button><h2 id="ct"></h2><div class="m" id="cm"></div><div class="via" id="cv"></div></div>
 <div id="cap" aria-live="polite"></div>
@@ -112,7 +113,8 @@ const D=JSON.parse(document.getElementById('data').textContent);
 // ?motion in the address forces the animations on (for recording on a machine set to reduced motion)
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches&&!/[?&](motion|record)/.test(location.search);
 // ?record: the page is driven frame by frame by video/render.mjs through window.__frame(ms)
-const REC=false;let VT=0;const now=()=>REC?VT:performance.now();
+// ?record: the page is driven frame by frame by video/render.mjs through window.__frame(ms)
+const REC=/[?&]record/.test(location.search);let VT=0;const now=()=>REC?VT:performance.now();
 const COL={root:'#ffe08a',llm:'#ff5d73',vl:'#ff9f43',gen:'#c58bff',graph:'#4fd1c5',ssl:'#7ee081',seg:'#59c3ff',det:'#6c7cff',bb:'#aab6d6',sci:'#d4a373',tool:'#f08bd0'};
 const byId={};D.nodes.forEach((n,i)=>{n.i=i;byId[n.id]=n;n.par=[];n.kids=[]});
 D.edges.forEach(([a,b])=>{byId[a].par.push(byId[b]);byId[b].kids.push(byId[a])});
@@ -348,7 +350,7 @@ renderer.domElement.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse
  renderer.domElement.style.cursor=best?'pointer':'grab';hov=best});
 
 // on wide screens the header sits on the left, so the tree is drawn right of centre
-function offset(){const w=innerWidth,h=innerHeight;cam.setViewOffset(w,h,w>=900?-w*0.07:0,h*0.15,w,h)}
+function offset(){const w=innerWidth,h=innerHeight;cam.setViewOffset(w,h,w>=900?-w*0.07:0,h*(REC?0.03:0.15),w,h)}
 function size(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h);comp.setSize(w,h);bloom.setSize(w,h);cam.aspect=w/h;
  R0=(w<640?360:284)*1.06;cam.position.set(R0*0.707,112,R0*0.707);offset();cam.updateProjectionMatrix()}
 size();
@@ -360,31 +362,40 @@ function loop(t){requestAnimationFrame(loop);
  stepYear(t);stems.forEach(o=>{o.g.visible=o.R.y<=U.uYear.value});stepStory(t);stepFly(t);flow(t);ctl.update();comp.render();place()}
 if(!REC){requestAnimationFrame(loop);if(location.hash==='#tour')runTour()}
 else{
- // 25-second film: root, growth by year, the two hops, a sweep round every area, end card
+ // 25-second film on the beat grid of video/music.py (beats at 0.5 s + 0.75 s * n):
+ // pillars light up by year, the Transformer gathers five of them, the LLMs follow,
+ // each pillar's crown in turn, then the whole canopy and the end card
  document.body.classList.add('rec');U.uGrow.value=999;ctl.enabled=false;
- const T_Y0=2000,T_P=8750,T_C=15500,CAT=750,RR=R0*0.87,T_E=T_C+cats.length*CAT,T_END=25000,TAU=2*Math.PI;
- const azP=azOf(PATH);let a=azP;const AZ=[[0,azP-1.5],[T_P+1800,azP]];
- cats.forEach(([c],i)=>{let z=azOf(D.nodes.filter(d=>d.k===c));while(z<a-0.4)z+=TAU;while(z>a+TAU-0.4)z-=TAU;a=Math.max(a,z);AZ.push([T_C+(i+.5)*CAT,a])});
- AZ.push([T_END,a+0.45]);
+ const T_P=8750,T_B=10250,T_L=12500,T_C=15500,BEAT=750,T_ALL=T_C+ROOTS.length*BEAT,T_E=23000,T_END=25000,RR=R0*0.7;
  const lin=(K,t)=>{if(t<=K[0][0])return K[0][1];for(let i=1;i<K.length;i++)if(t<=K[i][0]){const k=(t-K[i-1][0])/(K[i][0]-K[i-1][0]);return K[i-1][1]+(K[i][1]-K[i-1][1])*k}return K[K.length-1][1]};
  const sm=(K,t,w=500)=>{let v=0;for(let j=-4;j<=4;j++)v+=lin(K,t+j*w/4);return v/9}; // moving average takes the corners off
- const RAD=[[0,62],[T_Y0,72],[5500,RR*1.05],[T_P,RR*1.05],[T_P+1800,RR],[T_E,RR],[T_END,RR*1.12]];
- const HGT=[[0,30],[T_Y0,38],[5500,95],[T_P,95],[T_P+1800,90],[T_E,90],[T_END,98]],LOOK=[[0,14],[T_Y0,18],[5500,60]];
+ // the year clock pauses briefly after each pillar lights, then runs on
+ const YEAR=[[0,2012],[500,2013],[1700,2013.3],[2000,2014],[3200,2014.3],[3500,2015],[4700,2015.3],[5000,2016],[6200,2016.4],[T_P,2017.99],
+  [T_B-700,2017.99],[T_B,2019.99],[T_L,2019.99],[T_C-400,Y1+1]];
+ const RAD=[[0,105],[2000,122],[6500,RR],[T_E,RR],[T_END,RR*1.08]],HGT=[[0,34],[2000,46],[6500,112]],LOOK=[[0,22],[2000,30],[6500,76]];
+ const ring=[...ROOTS].sort((a,b)=>((Math.atan2(a.p[2],a.p[0])+6.2832)%6.2832)-((Math.atan2(b.p[2],b.p[0])+6.2832)%6.2832));
+ const az0=Math.atan2(ROOTS[0].p[2],ROOTS[0].p[0])+0.15; // open on the first pillar
+ const names=y=>ROOTS.filter(R=>R.y===y).map(R=>R.s).join(' and ');
  const end=document.getElementById('end'),time=document.getElementById('time');
- const CUES=[[0,()=>{setYear(Y0);time.style.visibility='hidden';say('<b>2015</b> · ResNet: y = x + F(x)')}],
-  [T_Y0,()=>{say('');time.style.visibility=''}],
-  [T_P,()=>{time.style.visibility='hidden';go('path')}],
-  ...cats.map(([c],i)=>[T_C+i*CAT,()=>{TOP=5;go(c)}]),
-  [T_E,()=>{go(null)}]];
- let cue=0;
+ const lit=fn=>{mode='path';fn();document.body.classList.add('focus');paint();pickLabels()};
+ const EARLY=LLMS.filter(d=>d.y<=2019);
+ const CUES=[[0,()=>{time.style.visibility='hidden'}],
+  ...[...new Set(ROOTS.map(R=>R.y))].map((y,i)=>[500+i*1500,()=>{time.style.visibility='';say(`<b>${y}</b> · ${names(y)}`)}]),
+  [6500,()=>say('')],
+  [T_P,()=>{time.style.visibility='hidden';lit(()=>{focus=new Set([ATT.i,...TFR.map(R=>R.i)])});say(`<b>${ATT.y}</b> · the Transformer cites ${TFR.length} of the six`)}],
+  [T_B,()=>{lit(()=>EARLY.forEach(d=>focus.add(d.i)));say(`<b>2018–2019</b> · ${EARLY.filter(d=>d.st).map(d=>d.s).join(' and ')} build on it`)}],
+  [T_L,()=>{lit(()=>LLMS.forEach(d=>focus.add(d.i)));say(`<b>2020–${Y1}</b> · ${LLMS.filter(d=>d.st&&d.y>2019).sort((a,b)=>a.y-b.y).map(d=>d.s).join(', ')} cite the Transformer`)}],
+  ...ring.map((R,i)=>[T_C+i*BEAT,()=>{TOP=6;go(R.id);say(`<b>${R.s}</b> · ${R.n.toLocaleString('en')} citing works`)}]),
+  [T_ALL,()=>{TOP=12;go(null);say(`<b>${D.union.toLocaleString('en')}</b> works cite at least one of the six`)}]];
+ CUES.sort((a,b)=>a[0]-b[0]);let cue=0;
  window.__frame=t=>{VT=t; // call with increasing t only
+  setYear(lin(YEAR,t));
   while(cue<CUES.length&&t>=CUES[cue][0])CUES[cue++][1]();
-  if(t>=T_Y0)setYear(Math.min(Y1+1,Y0+(t-T_Y0)/(T_P-600-T_Y0)*(Y1+1-Y0)));
-  stepStory(t);flow(t);
-  const az=sm(AZ,t),r=sm(RAD,t),h=sm(HGT,t);cam.position.set(r*Math.cos(az),h,r*Math.sin(az));cam.lookAt(0,sm(LOOK,t),0);cam.updateMatrixWorld();
+  stems.forEach(o=>{o.g.visible=o.R.y<=U.uYear.value});flow(t);
+  const az=az0+t*0.00028,r=sm(RAD,t),h=sm(HGT,t);cam.position.set(r*Math.cos(az),h,r*Math.sin(az));cam.lookAt(0,sm(LOOK,t),0);cam.updateMatrixWorld();
   end.style.opacity=Math.max(0,Math.min(1,(t-T_E-200)/800));
   comp.render();place()};
- window.__dur=T_END;window.__azKeys=AZ;
+ window.__dur=T_END;
  document.fonts.ready.then(()=>{window.__frame(0);window.__ready=true});
 }
 }

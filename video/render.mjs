@@ -2,6 +2,7 @@
 //   node render.mjs                     full film -> out/resnet-tree-1080p.mp4 (silent)
 //   node render.mjs --stills 1,5,12     PNG stills at those seconds -> out/still-*.png
 //   node render.mjs --w 720 --h 900     other frame sizes (CSS px; output = size x scale)
+//   node render.mjs --page roots        film the six-roots page instead of the ResNet tree
 import { chromium } from 'playwright-core';
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -17,7 +18,8 @@ const name = arg('name', `resnet-tree-${Math.round(H * SCALE)}p`);
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-webgl'] });
 const page = await (await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: SCALE })).newPage();
 page.on('pageerror', e => { console.error('PAGE ERROR', e.message); process.exitCode = 1; });
-await page.goto(pathToFileURL(path.join(here, '..', 'docs', 'index.html')).href + '?record');
+const pageFile = arg('page', '') ? path.join(arg('page'), 'index.html') : 'index.html';   // --page roots -> docs/roots/index.html
+await page.goto(pathToFileURL(path.join(here, '..', 'docs', pageFile)).href + '?record');
 await page.waitForFunction('window.__ready===true', null, { timeout: 60000 });
 const dur = await page.evaluate('window.__dur');
 const shot = async t => { await page.evaluate(ms => window.__frame(ms), t); return page.screenshot({ type: 'png' }); };
