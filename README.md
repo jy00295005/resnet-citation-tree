@@ -6,6 +6,24 @@ and the papers that cite those. The root sits at the bottom; ResNet → Transfor
 
 **Live page:** https://jy00295005.github.io/resnet-citation-tree/
 
+## Second page: six roots, one canopy
+
+**Live page (after the next push):** https://jy00295005.github.io/resnet-citation-tree/roots/
+
+Six foundation papers of large language models stand as six pillars of light: word2vec (2013),
+attention (2014), Adam (2014), ResNet (2015), byte-pair encoding (2015) and layer normalization (2016).
+They light up in publication order; the Transformer (2017) cites five of them and sits where their links meet.
+
+| Step | Script | Output |
+|---|---|---|
+| Fetch two layers above each foundation | `scripts/fetch_roots.py` | `data/roots_data.json` |
+| Clean, categorise, lay out | `scripts/prep_roots.py` | `data/roots_tree.json` |
+| Inline the data into the page | `scripts/build.py roots` | `docs/roots/index.html` |
+
+Categories for papers not in the first tree are in `data/roots_categories.tsv`; links missing from
+OpenAlex but confirmed in Semantic Scholar or the paper's arXiv reference list are in `data/roots_extra_edges.tsv`.
+Pillar thickness is the square root of the number of citing works (all OpenAlex records of a paper merged).
+
 ## How it is built
 
 | Step | Script | Output |
