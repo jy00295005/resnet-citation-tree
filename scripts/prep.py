@@ -6,6 +6,9 @@ random.seed(7)
 d=json.load(open(DATA/'data.json'))
 N={n['id']:n for n in d['nodes']}
 E=[tuple(e) for e in d['edges']]
+# links missing from OpenAlex's reference lists but confirmed elsewhere (scripts/verify_refs.py)
+XE=[(r['citing'],r['cited']) for r in csv.DictReader(open(DATA/'extra_edges.tsv',encoding='utf-8'),delimiter='\t')]
+XE=[e for e in XE if e not in set(E)]; E+=XE
 ROOT='W2194775991'
 drop={k for k,n in N.items() if k!=ROOT and (n['year'] or 0)<2016}
 drop|={k for k,n in N.items() if n['title'].lower().startswith(('imagenet classification','imagenet large scale'))}
@@ -75,6 +78,6 @@ for k in keep:
 out=[]
 for k in keep:
     n=N[k]; out.append(dict(id=k,t=n['title'],y=n['year'],c=n['cites'],v=n.get('venue') or '',l=n['layer'],k=n['cat'],s=n['short'],st=n['star'],p=[round(x,2) for x in pos[k]],np=len(par[k])))
-json.dump(dict(nodes=out,edges=sorted(E2),cats=[[c,l] for c,l in cats]),open(DATA/'tree.json','w'),separators=(',',':'))
+json.dump(dict(nodes=out,edges=sorted(E2),cats=[[c,l] for c,l in cats],extra=len([e for e in XE if e in E2])),open(DATA/'tree.json','w'),separators=(',',':'))
 print(len(out),len(E2),cnt)
 for c in order: print(c,[N[k]['title'][:40] for k in keep if N[k]['cat']==c][:6])

@@ -14,8 +14,9 @@ and the papers that cite those. The root sits at the bottom; ResNet → Transfor
 | Clean, categorise, lay out in 3D | `scripts/prep.py` | `data/tree.json` |
 | Inline the data into the page | `scripts/build.py` | `docs/index.html` |
 
-- Layer 1 is the 45 most-cited works citing ResNet; layer 2 is the 7 most-cited works citing each of those. 156 papers, 508 citation links.
+- Layer 1 is the 45 most-cited works citing ResNet; layer 2 is the 7 most-cited works citing each of those. 156 papers, 517 citation links.
 - Research areas and short display names are curated by hand in `data/categories.tsv`, one row per paper.
+- OpenAlex's reference lists miss some links. `scripts/verify_refs.py` checks whether the LLM papers cite *Attention Is All You Need* in Semantic Scholar, or in the paper's own arXiv reference list when Semantic Scholar has none; the 9 confirmed links are in `data/extra_edges.tsv` with their source and date.
 - The page is a single file using Three.js 0.160 from jsDelivr.
 
 ## Data
