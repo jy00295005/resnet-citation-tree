@@ -38,7 +38,7 @@ header p{margin:0;color:var(--dim);max-width:440px}
 <p>Papers citing ResNet (2015), then the papers citing those, keeping only the most-cited at each step. Height is citation distance from the root.</p>
 <div class="figs">
 <div><b>299,348</b>works cite ResNet</div>
-<div><b>156</b>papers shown</div>
+<div><b>__N__</b>papers shown</div>
 <div class="a"><b>2 hops</b>ResNet → Transformer → GPT</div>
 </div>
 </header>
@@ -47,7 +47,7 @@ header p{margin:0;color:var(--dim);max-width:440px}
 #labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
 .lb{position:absolute;left:0;top:0;font-size:12px;color:#fff;white-space:nowrap;text-shadow:0 0 6px #000,0 0 2px #000;transform:translate(-50%,-150%);opacity:.9}
 .lb.r{font-size:13px;color:var(--gold);font-weight:500}
-.lb.l{color:#ffb3bd}
+.lb.big{font-size:13px;font-weight:500}
 </style>
 <div id="labels"></div>
 
@@ -87,7 +87,7 @@ import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 {
 const D=JSON.parse(document.getElementById('data').textContent);
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const COL={root:'#ffe08a',llm:'#ff5d73',vl:'#ff9f43',gen:'#c58bff',graph:'#4fd1c5',ssl:'#7ee081',seg:'#59c3ff',det:'#6c7cff',bb:'#aab6d6',sci:'#d4a373'};
+const COL={root:'#ffe08a',llm:'#ff5d73',vl:'#ff9f43',gen:'#c58bff',graph:'#4fd1c5',ssl:'#7ee081',seg:'#59c3ff',det:'#6c7cff',bb:'#aab6d6',sci:'#d4a373',tool:'#f08bd0'};
 const byId={};D.nodes.forEach((n,i)=>{n.i=i;byId[n.id]=n;n.par=[];n.kids=[]});
 D.edges.forEach(([a,b])=>{byId[a].par.push(byId[b]);byId[b].kids.push(byId[a])});
 const ROOT=D.nodes.find(n=>n.l===0);
@@ -177,13 +177,30 @@ paint();
 
 // labels
 const lbWrap=document.getElementById('labels');
-const named=new Set([ROOT,ATT,...D.nodes.filter(d=>/^(Language Models are Few-Shot|GPT-4 Technical|The Llama 3|Chain-Of-Thought|Learning Transferable Visual|YOLOv3|Faster R-CNN)/.test(d.t))]);
-const short=d=>d.l===0?'ResNet · y = x + F(x)':d===ATT?'Transformer':d.t.replace(/^Language Models are Few-Shot Learners/,'GPT-3').replace(/:.*$/,'').replace(/^Learning Transferable Visual Models.*/,'CLIP').replace(/^An Image is Worth.*/,'ViT').replace(/^Chain-Of-Thought.*/,'Chain-of-Thought').replace(/^Highly accurate protein.*/,'AlphaFold 2').replace(/ Technical Report/,'').replace(/^The Llama 3 Herd.*/,'Llama 3').slice(0,28);
-const labs=[...named].filter(Boolean).map(d=>{const e=document.createElement('div');e.className='lb'+(d.l===0?' r':d.k==='llm'?' l':'');e.textContent=short(d);lbWrap.appendChild(e);return{d,e}});
+// Every paper has a label; which ones show depends on the view:
+// overview = the starred landmarks; a category = its most-cited papers plus any
+// starred paper it reaches back through; the LLM path = the most-cited on the path.
+const TOP=12;
+const labs=D.nodes.map(d=>{const e=document.createElement('div');e.className='lb'+(d.l===0?' r':'');e.textContent=d.s;
+ if(d.l>0)e.style.color='#'+base[d.i].clone().lerp(new THREE.Color('#fff'),0.55).getHexString();
+ e.style.display='none';lbWrap.appendChild(e);return{d,e,w:d.s.length*7+10,pri:0}});
+const labOf=labs.slice(); // by node index; `labs` itself gets re-sorted by priority
+function pickLabels(){
+ labs.forEach(o=>{o.pri=0;o.e.classList.remove('big')});
+ const set=(d,p)=>{labOf[d.i].pri=Math.max(labOf[d.i].pri,p)};
+ if(!focus){D.nodes.forEach(d=>{if(d.st)set(d,d.l===0?1e9:d.c)})}
+ else{const own=D.nodes.filter(d=>focus.has(d.i)&&(mode==='path'?d.k==='llm':d.k===mode)).sort((a,b)=>b.c-a.c);
+  own.slice(0,TOP).forEach(d=>{set(d,1e7+d.c);labOf[d.i].e.classList.add('big')});
+  D.nodes.forEach(d=>{if(focus.has(d.i)&&d.st)set(d,d.l===0?1e9:d.c)})}
+ labs.sort((a,b)=>b.pri-a.pri)}
 const v3=new THREE.Vector3();
-function place(){const W=innerWidth,H=innerHeight;labs.forEach(({d,e})=>{v3.set(...d.p).project(cam);
- const vis=v3.z<1&&Math.abs(v3.x)<1.1&&Math.abs(v3.y)<1.1&&(!focus||focus.has(d.i))&&d.p[1]<U.uGrow.value;
- e.style.display=vis?'':'none';if(vis)e.style.transform=`translate(${(v3.x+1)/2*W}px,${(1-v3.y)/2*H}px) translate(-50%,-160%)`})}
+function place(){const W=innerWidth,H=innerHeight,used=[];
+ for(const o of labs){const {d,e}=o;let vis=o.pri>0&&d.p[1]<U.uGrow.value;let x,y;
+  if(vis){v3.set(...d.p).project(cam);vis=v3.z<1&&Math.abs(v3.x)<1.05&&Math.abs(v3.y)<1.05;x=(v3.x+1)/2*W;y=(1-v3.y)/2*H-22}
+  // drop a label that would sit on top of a more important one
+  if(vis)vis=!used.some(u=>Math.abs(u[0]-x)<(u[2]+o.w)/2&&Math.abs(u[1]-y)<16);
+  e.style.display=vis?'':'none';
+  if(vis){used.push([x,y,o.w]);e.style.transform=`translate(${x}px,${y}px) translate(-50%,-50%)`}}}
 
 // chips
 const cats=D.cats.filter(([c])=>D.nodes.some(d=>d.k===c));
@@ -195,7 +212,7 @@ function setMode(m){mode=mode===m?null:m;
  if(!mode)focus=null;
  else if(mode==='path'){focus=new Set([ROOT.i,ATT.i]);D.nodes.forEach(d=>{if(d.k==='llm'&&(d.l<2||d.par.includes(ATT)||d.par.some(p=>p.k==='llm')))focus.add(d.i)})}
  else{focus=new Set([ROOT.i]);D.nodes.forEach(d=>{if(d.k===mode){focus.add(d.i);if(d.l===2)d.par.forEach(p=>focus.add(p.i))}})}
- paint()}
+ paint();pickLabels()}
 chips.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;setMode(b.id==='path'?'path':b.dataset.c);ctl.autoRotate=false});
 
 // picking
@@ -206,7 +223,7 @@ function show(d){ct.textContent=d.t;
  const s=document.createElement('span');
  if(d.l===0)s.textContent='The root: Deep Residual Learning for Image Recognition (He, Zhang, Ren, Sun, Microsoft Research).';
  else if(d.l===1)s.textContent='Layer 1 · cites ResNet directly'+(d.kids.length?` · ${d.kids.length} of the shown layer-2 papers cite it`:'');
- else s.textContent='Layer 2 · reaches ResNet through: '+d.par.map(p=>p===ATT?'Transformer':p.t.replace(/:.*$/,'').slice(0,40)).join('; ');
+ else s.textContent='Layer 2 · reaches ResNet through: '+d.par.map(p=>p.s).join('; ');
  cvv.appendChild(s);cvv.appendChild(document.createElement('br'));
  const a=document.createElement('a');a.href='https://openalex.org/'+d.id;a.target='_blank';a.rel='noopener';a.textContent='Open in OpenAlex';cvv.appendChild(a);
  card.classList.add('on')}
@@ -227,7 +244,7 @@ function size(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h);comp.setS
  const far=w<640?250:190;cam.position.set(far*0.75,95,far*0.75);cam.updateProjectionMatrix()}
 size();
 const ro=new ResizeObserver(()=>{const w=innerWidth,h=innerHeight;renderer.setSize(w,h);comp.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()});ro.observe(document.body);
-document.getElementById('load').remove();
+pickLabels();document.getElementById('load').remove();
 const t0=performance.now();
 function loop(t){requestAnimationFrame(loop);
  if(!RM&&U.uGrow.value<200)U.uGrow.value=-10+(t-t0)/1000*34;

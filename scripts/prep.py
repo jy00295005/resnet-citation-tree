@@ -1,7 +1,9 @@
-import json,re,math,random
+import json,re,math,random,csv,sys
+from pathlib import Path
+DATA=Path(__file__).resolve().parent.parent/'data'
 from collections import defaultdict,Counter
 random.seed(7)
-d=json.load(open('../data/data.json'))
+d=json.load(open(DATA/'data.json'))
 N={n['id']:n for n in d['nodes']}
 E=[tuple(e) for e in d['edges']]
 ROOT='W2194775991'
@@ -24,26 +26,32 @@ for a,b in E:
 has=set(a for a,b in E2)
 keep={k for k in keep if k==ROOT or k in has}
 E2={(a,b) for a,b in E2 if a in keep and b in keep}
-cats=[('vl','Vision-language',r'transferable visual models|blip|vision-language|instruction tuning|segment any|sam 2'),
-('llm','LLMs & language',r'language model|\bGPT|llama|chain-of-thought|retrieval-augmented|scaling laws|language understanding|foundation models|harmless|gemini|qwen|unified text-to-text|attention is all|self-attention with relative|text data|trained on code|transfer learning with a unified'),
-('gen','Generative',r'\bgan|generative|diffusion|image-to-image|super-resolution|perceptual|cycle-consistent|conditional control|progressive growing'),
-('graph','Graphs & 3D',r'graph|message passing|pointnet|point cloud|knowledge graphs|signed distance'),
-('ssl','Self-supervised',r'contrastive|momentum contrast|masked autoencoders|bootstrap your own|dino|self-supervised|mean teachers|depth anything'),
-('seg','Segmentation & medical',r'segment|u-net|unet|deeplab|v-net|nnu-net|scene parsing|atrous|medical|mask|radiology|healthcare|medicine|skin cancer|segformer|pancreas'),
-('det','Object detection',r'yolo|r-cnn|detection|\bssd\b|detr|fcos|focal loss|pyramid network|intersection over union|pointpillars|voxelnet|path aggregation'),
-('bb','Vision backbones',r'transformer|16x16|swin|densely|squeeze|mobilenet|efficientnet|xception|convnet|shufflenet|res2net|attention|eca-net|residual|augmentation|albumentations|relu|deep learning'),
-('sci','Science & tools',r'.')]
-def cat(t):
-    for c,_,rx in cats:
-        if re.search(rx,t,re.I): return c
-for k in keep: N[k]['cat']='root' if k==ROOT else cat(N[k]['title'])
-order=[c for c,_,_ in cats]
+# Categories and short display names are curated by hand in data/categories.tsv
+# (one row per paper: id, cat, star, short). The order below sets the sector order
+# around the trunk, so related areas sit next to each other.
+cats=[('llm','LLMs & sequence models'),('vl','Multimodal & robotics'),('gen','Generative models'),
+('ssl','Self-supervised'),('bb','Vision architectures'),('det','Object detection'),('seg','Segmentation'),
+('sci','Science & medicine'),('graph','Graphs & 3D'),('tool','Training, tools & trust')]
+CUR={r['id']:r for r in csv.DictReader(open(DATA/'categories.tsv',encoding='utf-8'),delimiter='\t')}
+missing=[k for k in keep if k not in CUR]
+if missing:
+    for k in missing: print('UNCATEGORISED',k,N[k]['title'],file=sys.stderr)
+    sys.exit('Add the papers above to data/categories.tsv')
+valid={c for c,_ in cats}|{'root'}
+for k in keep:
+    assert CUR[k]['cat'] in valid, (k,CUR[k]['cat'])
+    N[k]['cat']=CUR[k]['cat']; N[k]['short']=CUR[k]['short']; N[k]['star']=int(CUR[k]['star'])
+order=[c for c,_ in cats]
 L1=[k for k in keep if N[k]['layer']==1]
 cnt=Counter(N[k]['cat'] for k in L1)
+# sector width: layer-1 papers count fully, layer-2 papers partly, so areas that
+# bloom mostly in layer 2 (LLMs, multimodal) still get room
+c2=Counter(N[k]['cat'] for k in keep if N[k]['layer']==2)
+wt={c:max(cnt[c]+0.35*c2[c],1) for c in order}
 # sectors by L1 count (min weight 1)
-tot=sum(max(cnt[c],1) for c in order); ang={};a0=0
+tot=sum(wt.values()); ang={};a0=0
 for c in order:
-    w=max(cnt[c],1)/tot*2*math.pi; ang[c]=(a0,a0+w); a0+=w
+    w=wt[c]/tot*2*math.pi; ang[c]=(a0,a0+w); a0+=w
 pos={ROOT:(0,0,0)}
 theta={}
 for c in order:
@@ -66,7 +74,7 @@ for k in keep:
     pos[k]=(r*math.cos(t),y,r*math.sin(t))
 out=[]
 for k in keep:
-    n=N[k]; out.append(dict(id=k,t=n['title'],y=n['year'],c=n['cites'],v=n.get('venue') or '',l=n['layer'],k=n['cat'],p=[round(x,2) for x in pos[k]],np=len(par[k])))
-json.dump(dict(nodes=out,edges=sorted(E2),cats=[[c,l] for c,l,_ in cats]),open('../data/tree.json','w'),separators=(',',':'))
+    n=N[k]; out.append(dict(id=k,t=n['title'],y=n['year'],c=n['cites'],v=n.get('venue') or '',l=n['layer'],k=n['cat'],s=n['short'],st=n['star'],p=[round(x,2) for x in pos[k]],np=len(par[k])))
+json.dump(dict(nodes=out,edges=sorted(E2),cats=[[c,l] for c,l in cats]),open(DATA/'tree.json','w'),separators=(',',':'))
 print(len(out),len(E2),cnt)
 for c in order: print(c,[N[k]['title'][:40] for k in keep if N[k]['cat']==c][:6])
