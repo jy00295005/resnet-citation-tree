@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ResNet citation tree</title>
+<meta name="claude:search" content="An interactive 3D particle tree of the papers that cite ResNet, the 2015 residual network paper, and the papers that cite those. The root sits at the bottom, direct citers form the first layer and second-hop citers bloom above, coloured by research area, with glowing curved citation links. Viewers rotate the tree, tap a paper to read its details, and trace the path from ResNet through the Transformer to large language models.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#060912;--ink:#e9ecf5;--dim:#98a1b8;--line:#1d2438;--acc:#ff5d73;--gold:#ffe08a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow:hidden}
+h1,h2,b{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#stage{position:fixed;inset:0}
+#stage canvas{display:block}
+header{position:fixed;left:0;top:0;padding:18px 20px;max-width:560px;pointer-events:none}
+header h1{font-size:clamp(24px,4.6vw,40px);line-height:1.05;margin:0 0 8px}
+header p{margin:0;color:var(--dim);max-width:440px}
+.figs{display:flex;flex-wrap:wrap;gap:6px 22px;margin-top:12px}
+.figs div{font-size:13px;color:var(--dim)}
+.figs b{display:block;font-size:22px;color:var(--ink);line-height:1.1}
+.figs .a b{color:var(--acc)}
+#load{position:fixed;inset:0;display:grid;place-items:center;color:var(--dim);pointer-events:none}
+</style>
+<div id="stage"></div>
+<div id="load">Growing the tree…</div>
+<header>
+<h1>One plus sign, two hops to GPT</h1>
+<p>Papers citing ResNet (2015), then the papers citing those, keeping only the most-cited at each step. Height is citation distance from the root.</p>
+<div class="figs">
+<div><b>299,348</b>works cite ResNet</div>
+<div><b>156</b>papers shown</div>
+<div class="a"><b>2 hops</b>ResNet → Transformer → GPT</div>
+</div>
+</header>
+
+<style>
+#labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.lb{position:absolute;left:0;top:0;font-size:12px;color:#fff;white-space:nowrap;text-shadow:0 0 6px #000,0 0 2px #000;transform:translate(-50%,-150%);opacity:.9}
+.lb.r{font-size:13px;color:var(--gold);font-weight:500}
+.lb.l{color:#ffb3bd}
+</style>
+<div id="labels"></div>
+
+<style>
+#ui{position:fixed;left:0;right:0;bottom:0;padding:12px 16px 16px;display:flex;flex-direction:column;gap:10px;pointer-events:none}
+#chips{display:flex;flex-wrap:wrap;gap:6px;pointer-events:auto}
+.chip{display:flex;align-items:center;gap:7px;min-height:36px;padding:6px 12px;border-radius:18px;background:#0e1322cc;border:1px solid var(--line);font-size:13px;backdrop-filter:blur(6px)}
+.chip i{width:9px;height:9px;border-radius:50%;flex:none}
+.chip[aria-pressed=true]{border-color:#fff;background:#1a2133}
+.chip.main{background:var(--acc);border-color:var(--acc);color:#1a0509;font-weight:600}
+.chip.main[aria-pressed=true]{background:#fff;border-color:#fff}
+#card{pointer-events:auto;max-width:520px;background:#0e1322ee;border:1px solid var(--line);border-radius:12px;padding:14px 16px;backdrop-filter:blur(8px);display:none;position:relative}
+#card.on{display:block}
+#card h2{font-size:17px;line-height:1.25;margin:0 0 6px;padding-right:36px}
+#card .m{color:var(--dim);font-size:13px}
+#card .via{margin-top:8px;font-size:13px}
+#card a{color:var(--gold)}
+#x{position:absolute;right:6px;top:6px;width:36px;height:36px;border:0;background:none;color:var(--dim);font-size:20px}
+.note{font-size:12px;color:#6d7690;pointer-events:auto}
+@media (max-width:640px){header{padding:14px}header p{display:none}.figs b{font-size:18px}.chip{min-height:32px;padding:4px 10px;font-size:12px}}
+</style>
+<div id="ui">
+<div id="card" role="dialog" aria-live="polite"><button id="x" aria-label="Close">×</button><h2 id="ct"></h2><div class="m" id="cm"></div><div class="via" id="cv"></div></div>
+<div id="chips"></div>
+<div class="note">Data: OpenAlex, queried 12 Dec 2026. Layer 1 = 45 most-cited direct citers; layer 2 = top 7 citers of each. Duplicates and misdated records removed. Drag to rotate, pinch or scroll to zoom, tap a point.</div>
+</div>
+
+<script type="application/json" id="data">__DATA__</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+{
+const D=JSON.parse(document.getElementById('data').textContent);
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const COL={root:'#ffe08a',llm:'#ff5d73',vl:'#ff9f43',gen:'#c58bff',graph:'#4fd1c5',ssl:'#7ee081',seg:'#59c3ff',det:'#6c7cff',bb:'#aab6d6',sci:'#d4a373'};
+const byId={};D.nodes.forEach((n,i)=>{n.i=i;byId[n.id]=n;n.par=[];n.kids=[]});
+D.edges.forEach(([a,b])=>{byId[a].par.push(byId[b]);byId[b].kids.push(byId[a])});
+const ROOT=D.nodes.find(n=>n.l===0);
+const ATT=D.nodes.find(n=>/^Attention Is All/.test(n.t));
+
+const stage=document.getElementById('stage');
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+stage.appendChild(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color('#060912');
+scene.fog=new THREE.FogExp2('#060912',0.0042);
+const cam=new THREE.PerspectiveCamera(48,1,0.5,2000);
+const ctl=new OrbitControls(cam,renderer.domElement);
+ctl.target.set(0,52,0);ctl.enableDamping=true;ctl.autoRotate=!RM;ctl.autoRotateSpeed=0.45;ctl.minDistance=40;ctl.maxDistance=420;
+const comp=new EffectComposer(renderer);comp.addPass(new RenderPass(scene,cam));
+const bloom=new UnrealBloomPass(new THREE.Vector2(1,1),0.95,0.55,0.08);comp.addPass(bloom);comp.addPass(new OutputPass());
+
+const U={uGrow:{value:RM?999:-10},uPR:{value:renderer.getPixelRatio()}};
+const vs=`attribute float size;attribute float a;attribute vec3 col;varying vec3 vC;varying float vA;uniform float uGrow;uniform float uPR;
+void main(){vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;
+float g=smoothstep(uGrow+2.,uGrow-6.,position.y);vC=col;vA=a*g;gl_PointSize=size*uPR*(260./-mv.z)*(0.4+0.6*g);}`;
+const fs=`varying vec3 vC;varying float vA;void main(){vec2 p=gl_PointCoord-.5;float d=length(p);if(d>.5)discard;
+float core=smoothstep(.5,.0,d);float k=pow(core,2.2)+smoothstep(.16,.0,d)*.8;gl_FragColor=vec4(vC*k*vA,1.);}`;
+const pmat=()=>new THREE.ShaderMaterial({uniforms:U,vertexShader:vs,fragmentShader:fs,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true});
+
+// main nodes
+const n=D.nodes.length;
+const pos=new Float32Array(n*3),col=new Float32Array(n*3),sz=new Float32Array(n),al=new Float32Array(n);
+const base=[];
+D.nodes.forEach((d,i)=>{pos.set(d.p,i*3);const c=new THREE.Color(COL[d.k]);col.set([c.r,c.g,c.b],i*3);
+ sz[i]=d.l===0?11:2.2+Math.log10(d.c)*1.15;al[i]=1;base.push(c)});
+const g1=new THREE.BufferGeometry();
+g1.setAttribute('position',new THREE.BufferAttribute(pos,3));g1.setAttribute('col',new THREE.BufferAttribute(col,3));
+g1.setAttribute('size',new THREE.BufferAttribute(sz,1));g1.setAttribute('a',new THREE.BufferAttribute(al,1));
+scene.add(new THREE.Points(g1,pmat()));
+
+// sparkle clusters around each node + trunk + ground ring
+const sp=[],sc=[],ss=[],sa=[],owner=[];
+const rnd=(()=>{let s=11;return()=>(s=(s*16807)%2147483647)/2147483647})();
+D.nodes.forEach(d=>{const m=d.l===0?0:Math.round(4+Math.log10(d.c)*4),r=0.6+Math.log10(d.c)*0.55;const c=new THREE.Color(COL[d.k]);
+ for(let j=0;j<m;j++){const u=rnd()*6.283,v=Math.acos(2*rnd()-1),rr=r*Math.cbrt(rnd());
+  sp.push(d.p[0]+rr*Math.sin(v)*Math.cos(u),d.p[1]+rr*Math.cos(v),d.p[2]+rr*Math.sin(v)*Math.sin(u));sc.push(c.r,c.g,c.b);ss.push(0.5+rnd()*0.9);sa.push(0.55);owner.push(d.i)}});
+const gold=new THREE.Color(COL.root);
+for(let j=0;j<420;j++){const y=rnd()*34,w=(1-y/40)*2.4+0.3,u=rnd()*6.283,rr=w*Math.sqrt(rnd());
+ sp.push(rr*Math.cos(u),y,rr*Math.sin(u));sc.push(gold.r,gold.g*0.9,gold.b*0.7);ss.push(0.4+rnd()*0.7);sa.push(0.35);owner.push(ROOT.i)}
+for(let j=0;j<500;j++){const u=rnd()*6.283,rr=18+rnd()*70*rnd();sp.push(rr*Math.cos(u),-0.5,rr*Math.sin(u));sc.push(0.35,0.45,0.75);ss.push(0.35+rnd()*0.4);sa.push(0.25);owner.push(-1)}
+for(let j=0;j<700;j++){sp.push((rnd()-.5)*320,rnd()*180-10,(rnd()-.5)*320);sc.push(0.5,0.6,0.9);ss.push(0.3+rnd()*0.4);sa.push(0.18);owner.push(-1)}
+const g2=new THREE.BufferGeometry();
+g2.setAttribute('position',new THREE.Float32BufferAttribute(sp,3));g2.setAttribute('col',new THREE.Float32BufferAttribute(sc,3));
+g2.setAttribute('size',new THREE.Float32BufferAttribute(ss,1));const sA=new Float32Array(sa);g2.setAttribute('a',new THREE.BufferAttribute(sA,1));
+scene.add(new THREE.Points(g2,pmat()));
+
+// ground ring
+const ring=new THREE.Mesh(new THREE.RingGeometry(14,14.25,128),new THREE.MeshBasicMaterial({color:'#3a5bd0',transparent:true,opacity:.55,side:THREE.DoubleSide,blending:THREE.AdditiveBlending}));
+ring.rotation.x=-Math.PI/2;scene.add(ring);
+
+// curved edges
+const SEG=18,ev=[],ec=[],eo=[];
+D.edges.forEach(([a,b],k)=>{const A=new THREE.Vector3(...byId[a].p),B=new THREE.Vector3(...byId[b].p);
+ if(byId[b].l===0)B.y=30;
+ const M=A.clone().add(B).multiplyScalar(.5);const out=new THREE.Vector3(M.x,0,M.z);const L=A.distanceTo(B);
+ if(out.lengthSq()>0.01)out.normalize();M.addScaledVector(out,L*0.22);M.y-=L*0.12;
+ const cv=new THREE.QuadraticBezierCurve3(A,M,B).getPoints(SEG);
+ for(let s=0;s<SEG;s++){ev.push(...cv[s].toArray(),...cv[s+1].toArray());eo.push(k,k)}});
+const eA=new Float32Array(eo.length*3);
+const g3=new THREE.BufferGeometry();g3.setAttribute('position',new THREE.Float32BufferAttribute(ev,3));g3.setAttribute('col',new THREE.BufferAttribute(eA,3));
+const lmat=new THREE.ShaderMaterial({uniforms:U,vertexShader:`attribute vec3 col;varying vec3 vC;varying float g;uniform float uGrow;void main(){g=smoothstep(uGrow+2.,uGrow-6.,position.y);vC=col;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ fragmentShader:`varying vec3 vC;varying float g;void main(){gl_FragColor=vec4(vC*g,1.);}`,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true});
+scene.add(new THREE.LineSegments(g3,lmat));
+// trunk line
+const tg=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0),new THREE.Vector3(0,30,0)]);
+scene.add(new THREE.Line(tg,new THREE.LineBasicMaterial({color:'#ffe08a',transparent:true,opacity:.7,blending:THREE.AdditiveBlending})));
+
+// highlight state
+let focus=null; // set of node indices or null
+function paint(){
+ D.nodes.forEach((d,i)=>{const on=!focus||focus.has(i);al[i]=on?1:0.1;sz[i]=(d.l===0?11:2.2+Math.log10(d.c)*1.15)*(focus&&on?1.25:1)});
+ g1.attributes.a.needsUpdate=g1.attributes.size.needsUpdate=true;
+ for(let j=0;j<owner.length;j++){const o=owner[j];if(o>=0)sA[j]=(!focus||focus.has(o))?(o===ROOT.i?0.35:0.55):0.04}
+ g2.attributes.a.needsUpdate=true;
+ for(let s=0;s<eo.length;s++){const [a,b]=D.edges[eo[s]];const A=byId[a],B=byId[b];
+  const on=!focus||(focus.has(A.i)&&focus.has(B.i));const c=base[A.i];
+  const k=on?(focus?0.55:0.16):0.012;eA[s*3]=c.r*k;eA[s*3+1]=c.g*k;eA[s*3+2]=c.b*k}
+ g3.attributes.col.needsUpdate=true;
+}
+paint();
+
+// labels
+const lbWrap=document.getElementById('labels');
+const named=new Set([ROOT,ATT,...D.nodes.filter(d=>/^(Language Models are Few-Shot|GPT-4 Technical|The Llama 3|Chain-Of-Thought|Learning Transferable Visual|YOLOv3|Faster R-CNN)/.test(d.t))]);
+const short=d=>d.l===0?'ResNet · y = x + F(x)':d===ATT?'Transformer':d.t.replace(/^Language Models are Few-Shot Learners/,'GPT-3').replace(/:.*$/,'').replace(/^Learning Transferable Visual Models.*/,'CLIP').replace(/^An Image is Worth.*/,'ViT').replace(/^Chain-Of-Thought.*/,'Chain-of-Thought').replace(/^Highly accurate protein.*/,'AlphaFold 2').replace(/ Technical Report/,'').replace(/^The Llama 3 Herd.*/,'Llama 3').slice(0,28);
+const labs=[...named].filter(Boolean).map(d=>{const e=document.createElement('div');e.className='lb'+(d.l===0?' r':d.k==='llm'?' l':'');e.textContent=short(d);lbWrap.appendChild(e);return{d,e}});
+const v3=new THREE.Vector3();
+function place(){const W=innerWidth,H=innerHeight;labs.forEach(({d,e})=>{v3.set(...d.p).project(cam);
+ const vis=v3.z<1&&Math.abs(v3.x)<1.1&&Math.abs(v3.y)<1.1&&(!focus||focus.has(d.i))&&d.p[1]<U.uGrow.value;
+ e.style.display=vis?'':'none';if(vis)e.style.transform=`translate(${(v3.x+1)/2*W}px,${(1-v3.y)/2*H}px) translate(-50%,-160%)`})}
+
+// chips
+const cats=D.cats.filter(([c])=>D.nodes.some(d=>d.k===c));
+const chips=document.getElementById('chips');
+chips.innerHTML='<button class="chip main" id="path" aria-pressed="false">Trace ResNet → LLMs</button>'+cats.map(([c,l])=>`<button class="chip" data-c="${c}" aria-pressed="false"><i style="background:${COL[c]}"></i>${l}</button>`).join('');
+let mode=null;
+function setMode(m){mode=mode===m?null:m;
+ chips.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String((b.id==='path'&&mode==='path')||b.dataset.c===mode)));
+ if(!mode)focus=null;
+ else if(mode==='path'){focus=new Set([ROOT.i,ATT.i]);D.nodes.forEach(d=>{if(d.k==='llm'&&(d.l<2||d.par.includes(ATT)||d.par.some(p=>p.k==='llm')))focus.add(d.i)})}
+ else{focus=new Set([ROOT.i]);D.nodes.forEach(d=>{if(d.k===mode){focus.add(d.i);if(d.l===2)d.par.forEach(p=>focus.add(p.i))}})}
+ paint()}
+chips.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;setMode(b.id==='path'?'path':b.dataset.c);ctl.autoRotate=false});
+
+// picking
+const card=document.getElementById('card'),ct=document.getElementById('ct'),cm=document.getElementById('cm'),cvv=document.getElementById('cv');
+function show(d){ct.textContent=d.t;
+ cm.textContent=[d.y,d.c.toLocaleString('en')+' citations',d.v].filter(Boolean).join(' · ');
+ cvv.textContent='';
+ const s=document.createElement('span');
+ if(d.l===0)s.textContent='The root: Deep Residual Learning for Image Recognition (He, Zhang, Ren, Sun, Microsoft Research).';
+ else if(d.l===1)s.textContent='Layer 1 · cites ResNet directly'+(d.kids.length?` · ${d.kids.length} of the shown layer-2 papers cite it`:'');
+ else s.textContent='Layer 2 · reaches ResNet through: '+d.par.map(p=>p===ATT?'Transformer':p.t.replace(/:.*$/,'').slice(0,40)).join('; ');
+ cvv.appendChild(s);cvv.appendChild(document.createElement('br'));
+ const a=document.createElement('a');a.href='https://openalex.org/'+d.id;a.target='_blank';a.rel='noopener';a.textContent='Open in OpenAlex';cvv.appendChild(a);
+ card.classList.add('on')}
+document.getElementById('x').onclick=()=>card.classList.remove('on');
+let down=null;
+renderer.domElement.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY];ctl.autoRotate=false});
+renderer.domElement.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>6)return;
+ const W=innerWidth,H=innerHeight;let best=null,bd=e.pointerType==='touch'?28:18;
+ D.nodes.forEach(d=>{if(focus&&!focus.has(d.i))return;v3.set(...d.p).project(cam);if(v3.z>1)return;
+  const dd=Math.hypot((v3.x+1)/2*W-e.clientX,(1-v3.y)/2*H-e.clientY);if(dd<bd){bd=dd;best=d}});
+ if(best)show(best);else card.classList.remove('on')});
+let hov=null;
+renderer.domElement.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse')return;const W=innerWidth,H=innerHeight;let best=null,bd=14;
+ D.nodes.forEach(d=>{v3.set(...d.p).project(cam);const dd=Math.hypot((v3.x+1)/2*W-e.clientX,(1-v3.y)/2*H-e.clientY);if(dd<bd){bd=dd;best=d}});
+ renderer.domElement.style.cursor=best?'pointer':'grab';hov=best});
+
+function size(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h);comp.setSize(w,h);bloom.setSize(w,h);cam.aspect=w/h;
+ const far=w<640?250:190;cam.position.set(far*0.75,95,far*0.75);cam.updateProjectionMatrix()}
+size();
+const ro=new ResizeObserver(()=>{const w=innerWidth,h=innerHeight;renderer.setSize(w,h);comp.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()});ro.observe(document.body);
+document.getElementById('load').remove();
+const t0=performance.now();
+function loop(t){requestAnimationFrame(loop);
+ if(!RM&&U.uGrow.value<200)U.uGrow.value=-10+(t-t0)/1000*34;
+ ctl.update();comp.render();place()}
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
