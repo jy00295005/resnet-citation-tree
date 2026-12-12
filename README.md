@@ -24,3 +24,17 @@ and the papers that cite those. The root sits at the bottom; ResNet → Transfor
 [OpenAlex](https://openalex.org) (CC0), queried 12 December 2026. Keeping only the most-cited
 works at each step favours surveys and landmark papers, and OpenAlex reference lists are
 incomplete, so some links are missing.
+
+## Film
+
+`video/` renders a 25-second film of the page. `docs/index.html?record` exposes
+`window.__frame(ms)`, so headless Chrome can draw every frame at an exact time.
+
+```
+cd video && npm install
+node render.mjs --name silent-1080p    # 1,500 frames at 60 fps -> out/silent-1080p.mp4
+python3 music.py                       # original synthesised score -> out/score.wav
+ffmpeg -i out/silent-1080p.mp4 -i out/score.wav -c:v copy -c:a aac -b:a 256k out/resnet-tree-1080p.mp4
+```
+
+The film's cues and the score share one beat grid (80 bpm, beats at 0.5 s + 0.75 s × n).

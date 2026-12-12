@@ -2,3 +2,5 @@
 __pycache__/
 data/raw/
 CONTEXT.md
+video/node_modules/
+video/out/

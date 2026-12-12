@@ -72,12 +72,23 @@ body.focus header p{display:none}
 #time{display:flex;align-items:center;gap:12px;pointer-events:auto;max-width:560px}
 #time input{flex:1;accent-color:var(--gold);height:28px}
 #time output{font:500 14px "Space Grotesk",Inter,sans-serif;color:var(--gold);white-space:nowrap;font-variant-numeric:tabular-nums}
+/* film mode: no controls, bigger type */
+body.rec *{transition:none!important}
+body.rec #chips,body.rec .note,body.rec #play,body.rec #yr{display:none}
+body.rec #ui{padding:22px 26px 26px}
+body.rec #time output{font-size:30px}
+body.rec #cap{font-size:19px;padding:10px 16px}
+body.rec .lb{font-size:14px}body.rec .lb.big,body.rec .lb.r{font-size:15px}
+body.rec header{padding:22px 26px}
+#end{position:fixed;left:0;right:0;bottom:34px;text-align:center;font:500 20px "Space Grotesk",Inter,sans-serif;color:var(--gold);opacity:0;transition:opacity .8s;pointer-events:none}
+#end.on{opacity:1}
 #cap{align-self:flex-start;font:500 15px/1.3 "Space Grotesk",Inter,sans-serif;padding:8px 14px;border-radius:10px;background:#0e1322dd;border:1px solid var(--line);backdrop-filter:blur(6px);display:none}
 #cap.on{display:block}
 #cap b{color:var(--acc)}
 .note{font-size:12px;color:#6d7690;pointer-events:auto}
 @media (max-width:640px){header{padding:14px}header p{display:none}.figs b{font-size:18px}.chip{min-height:32px;padding:4px 10px;font-size:12px}}
 </style>
+<div id="end">jy00295005.github.io/resnet-citation-tree</div>
 <div id="ui">
 <div id="card" role="dialog" aria-live="polite"><button id="x" aria-label="Close">×</button><h2 id="ct"></h2><div class="m" id="cm"></div><div class="via" id="cv"></div></div>
 <div id="cap" aria-live="polite"></div>
@@ -98,7 +109,9 @@ import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 {
 const D=JSON.parse(document.getElementById('data').textContent);
 // ?motion in the address forces the animations on (for recording on a machine set to reduced motion)
-const RM=matchMedia('(prefers-reduced-motion: reduce)').matches&&!/[?&]motion/.test(location.search);
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches&&!/[?&](motion|record)/.test(location.search);
+// ?record: the page is driven frame by frame by video/render.mjs through window.__frame(ms)
+const REC=/[?&]record/.test(location.search);let VT=0;const now=()=>REC?VT:performance.now();
 const COL={root:'#ffe08a',llm:'#ff5d73',vl:'#ff9f43',gen:'#c58bff',graph:'#4fd1c5',ssl:'#7ee081',seg:'#59c3ff',det:'#6c7cff',bb:'#aab6d6',sci:'#d4a373',tool:'#f08bd0'};
 const byId={};D.nodes.forEach((n,i)=>{n.i=i;byId[n.id]=n;n.par=[];n.kids=[]});
 D.edges.forEach(([a,b])=>{byId[a].par.push(byId[b]);byId[b].kids.push(byId[a])});
@@ -213,7 +226,7 @@ const lbWrap=document.getElementById('labels');
 // Every paper has a label; which ones show depends on the view:
 // overview = the starred landmarks; a category = its most-cited papers plus any
 // starred paper it reaches back through; the LLM path = the most-cited on the path.
-const TOP=12;
+let TOP=12;
 const labs=D.nodes.map(d=>{const e=document.createElement('div');e.className='lb'+(d.l===0?' r':'');e.textContent=d.s;
  if(d.l>0)e.style.color='#'+base[d.i].clone().lerp(new THREE.Color('#fff'),0.55).getHexString();
  e.style.display='none';lbWrap.appendChild(e);return{d,e,w:d.s.length*7+10,pri:0}});
@@ -241,7 +254,7 @@ yrIn.min=Y0;yrIn.max=Y1;let YR=-1,yplay=null;
 function setYear(v){U.uYear.value=v;const y=Math.min(Y1,Math.floor(v));if(y===YR)return;YR=y;yrIn.value=y;
  yrOut.textContent=`${y} · ${D.nodes.filter(d=>yOf(d)<=y).length} of ${D.nodes.length} papers`}
 function stopYear(){yplay=null;playBtn.textContent='▶ Grow by year';playBtn.setAttribute('aria-pressed','false')}
-function playYear(){yplay=performance.now();playBtn.textContent='■ Stop';playBtn.setAttribute('aria-pressed','true');setYear(Y0)}
+function playYear(){yplay=now();playBtn.textContent='■ Stop';playBtn.setAttribute('aria-pressed','true');setYear(Y0)}
 function stepYear(t){if(yplay==null)return;const v=Y0+(t-yplay)/1000*1.1;if(v>=Y1+1){setYear(Y1+1);stopYear()}else setYear(v)}
 yrIn.addEventListener('input',()=>{stopYear();stopTour();setYear(+yrIn.value+0.999)});
 playBtn.addEventListener('click',()=>{stopTour();if(yplay!=null){stopYear();setYear(Y1+1)}else{ctl.autoRotate=!RM;playYear()}});
@@ -258,8 +271,8 @@ const say=h=>{cap.innerHTML=h;cap.classList.toggle('on',!!h)};
 // through the tree, so a selected area always turns to face the viewer
 const HOME=new THREE.Vector3(0,52,0);let R0=200,fly=null;
 const ease=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
-function flyTo(az,r,y,ms=1700){const p=cam.position,a0=Math.atan2(p.z,p.x);let d=az==null?0:az-a0;d=Math.atan2(Math.sin(d),Math.cos(d));
- fly={a0,a1:a0+d,r0:Math.hypot(p.x,p.z),r1:r,y0:p.y,y1:y,g0:ctl.target.clone(),s:performance.now(),ms:RM?0:ms};ctl.autoRotate=false}
+function flyTo(az,r,y,ms=1700){if(REC)return;const p=cam.position,a0=Math.atan2(p.z,p.x);let d=az==null?0:az-a0;d=Math.atan2(Math.sin(d),Math.cos(d));
+ fly={a0,a1:a0+d,r0:Math.hypot(p.x,p.z),r1:r,y0:p.y,y1:y,g0:ctl.target.clone(),s:now(),ms:RM?0:ms};ctl.autoRotate=false}
 function stepFly(t){if(!fly)return;const k=fly.ms?ease(Math.min(1,(t-fly.s)/fly.ms)):1,a=fly.a0+(fly.a1-fly.a0)*k,r=fly.r0+(fly.r1-fly.r0)*k;
  cam.position.set(r*Math.cos(a),fly.y0+(fly.y1-fly.y0)*k,r*Math.sin(a));ctl.target.lerpVectors(fly.g0,HOME,k);if(k>=1)fly=null}
 const azOf=ds=>{let x=0,z=0;ds.forEach(d=>{const h=Math.hypot(d.p[0],d.p[2])||1;x+=d.p[0]/h;z+=d.p[2]/h});return Math.atan2(z,x)};
@@ -268,10 +281,10 @@ const azOf=ds=>{let x=0,z=0;ds.forEach(d=>{const h=Math.hypot(d.p[0],d.p[2])||1;
 const onPath=d=>d.k==='llm'&&(d.l<2||d.par.includes(ATT)||d.par.some(p=>p.k==='llm'));
 const PATH=D.nodes.filter(onPath),HOP1=PATH.filter(d=>d.l===1),HOP2=PATH.filter(d=>d.l===2);
 const STORY=[
- [0,()=>{focus=new Set([ROOT.i]);say('<b>2015</b> · ResNet adds the input back to the output: y = x + F(x)')}],
- [1500,()=>{HOP1.forEach(d=>focus.add(d.i));say('<b>Hop 1</b> · the Transformer (2017) cites ResNet and wraps every sub-layer in a residual connection; T5 (2019) cites it too')}],
- [4600,()=>{HOP2.forEach(d=>focus.add(d.i));const nm=HOP2.filter(d=>d.st).sort((a,b)=>a.y-b.y).map(d=>d.s);
-  say(`<b>Hop 2</b> · ${nm.join(', ')} and ${HOP2.length-nm.length} more LLM papers cite one of those two`)}]];
+ [0,()=>{focus=new Set([ROOT.i]);say(REC?'<b>2015</b> · ResNet: y = x + F(x)':'<b>2015</b> · ResNet adds the input back to the output: y = x + F(x)')}],
+ [1500,()=>{HOP1.forEach(d=>focus.add(d.i));say(REC?'<b>Hop 1</b> · the Transformer (2017) cites ResNet':'<b>Hop 1</b> · the Transformer (2017) cites ResNet and wraps every sub-layer in a residual connection; T5 (2019) cites it too')}],
+ [REC?3750:4600,()=>{HOP2.forEach(d=>focus.add(d.i));const nm=HOP2.filter(d=>d.st).sort((a,b)=>a.y-b.y).map(d=>d.s);
+  say(REC?`<b>Hop 2</b> · ${nm.filter(x=>/GPT|Llama/.test(x)).join(', ')} cite the Transformer`:`<b>Hop 2</b> · ${nm.join(', ')} and ${HOP2.length-nm.length} more LLM papers cite one of those two`)}]];
 let mode=null,story=null;
 function stepStory(t){if(!story)return;while(story.i<STORY.length&&(RM||t-story.s>=STORY[story.i][0])){STORY[story.i++][1]();paint();pickLabels()}
  if(story.i>=STORY.length)story=null}
@@ -279,7 +292,7 @@ function go(m){mode=m;story=null;
  chips.querySelectorAll('button').forEach(b=>{if(b.id!=='tour')b.setAttribute('aria-pressed',String((b.id==='path'&&mode==='path')||b.dataset.c===mode))});
  document.body.classList.toggle('focus',!!mode);
  if(!mode){focus=null;say('');flyTo(null,R0,95)}
- else if(mode==='path'){story={i:0,s:performance.now()};stepStory(story.s);flyTo(azOf(PATH),R0*0.9,90)}
+ else if(mode==='path'){story={i:0,s:now()};stepStory(story.s);flyTo(azOf(PATH),R0*0.9,90)}
  else{focus=new Set([ROOT.i]);const own=D.nodes.filter(d=>d.k===mode);
   own.forEach(d=>{focus.add(d.i);if(d.l===2)d.par.forEach(p=>focus.add(p.i))});
   say(`${cats.find(([c])=>c===mode)[1]} · ${own.length} papers`);flyTo(azOf(own),R0*0.9,90)}
@@ -335,8 +348,35 @@ const t0=performance.now();
 function loop(t){requestAnimationFrame(loop);
  if(!RM&&U.uGrow.value<200)U.uGrow.value=-10+(t-t0)/1000*34;
  stepYear(t);stepStory(t);stepFly(t);flow(t);ctl.update();comp.render();place()}
-requestAnimationFrame(loop);
-if(location.hash==='#tour')runTour();
+if(!REC){requestAnimationFrame(loop);if(location.hash==='#tour')runTour()}
+else{
+ // 25-second film: root, growth by year, the two hops, a sweep round every area, end card
+ document.body.classList.add('rec');U.uGrow.value=999;ctl.enabled=false;
+ const T_Y0=2000,T_P=8750,T_C=15500,CAT=750,RR=R0*0.87,T_E=T_C+cats.length*CAT,T_END=25000,TAU=2*Math.PI;
+ const azP=azOf(PATH);let a=azP;const AZ=[[0,azP-1.5],[T_P+1800,azP]];
+ cats.forEach(([c],i)=>{let z=azOf(D.nodes.filter(d=>d.k===c));while(z<a-0.4)z+=TAU;while(z>a+TAU-0.4)z-=TAU;a=Math.max(a,z);AZ.push([T_C+(i+.5)*CAT,a])});
+ AZ.push([T_END,a+0.45]);
+ const lin=(K,t)=>{if(t<=K[0][0])return K[0][1];for(let i=1;i<K.length;i++)if(t<=K[i][0]){const k=(t-K[i-1][0])/(K[i][0]-K[i-1][0]);return K[i-1][1]+(K[i][1]-K[i-1][1])*k}return K[K.length-1][1]};
+ const sm=(K,t,w=500)=>{let v=0;for(let j=-4;j<=4;j++)v+=lin(K,t+j*w/4);return v/9}; // moving average takes the corners off
+ const RAD=[[0,62],[T_Y0,72],[5500,RR*1.05],[T_P,RR*1.05],[T_P+1800,RR],[T_E,RR],[T_END,RR*1.12]];
+ const HGT=[[0,30],[T_Y0,38],[5500,95],[T_P,95],[T_P+1800,90],[T_E,90],[T_END,98]],LOOK=[[0,14],[T_Y0,18],[5500,60]];
+ const end=document.getElementById('end'),time=document.getElementById('time');
+ const CUES=[[0,()=>{setYear(Y0);time.style.visibility='hidden';say('<b>2015</b> · ResNet: y = x + F(x)')}],
+  [T_Y0,()=>{say('');time.style.visibility=''}],
+  [T_P,()=>{time.style.visibility='hidden';go('path')}],
+  ...cats.map(([c],i)=>[T_C+i*CAT,()=>{TOP=5;go(c)}]),
+  [T_E,()=>{go(null)}]];
+ let cue=0;
+ window.__frame=t=>{VT=t; // call with increasing t only
+  while(cue<CUES.length&&t>=CUES[cue][0])CUES[cue++][1]();
+  if(t>=T_Y0)setYear(Math.min(Y1+1,Y0+(t-T_Y0)/(T_P-600-T_Y0)*(Y1+1-Y0)));
+  stepStory(t);flow(t);
+  const az=sm(AZ,t),r=sm(RAD,t),h=sm(HGT,t);cam.position.set(r*Math.cos(az),h,r*Math.sin(az));cam.lookAt(0,sm(LOOK,t),0);cam.updateMatrixWorld();
+  end.style.opacity=Math.max(0,Math.min(1,(t-T_E-200)/800));
+  comp.render();place()};
+ window.__dur=T_END;window.__azKeys=AZ;
+ document.fonts.ready.then(()=>{window.__frame(0);window.__ready=true});
+}
 }
 </script>
 </body>
