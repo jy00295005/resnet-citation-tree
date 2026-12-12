@@ -1,0 +1,25 @@
+# ResNet citation tree
+
+An interactive 3D particle tree of the papers that cite ResNet
+(*Deep Residual Learning for Image Recognition*, He, Zhang, Ren & Sun, 2015)
+and the papers that cite those. The root sits at the bottom; ResNet → Transformer → GPT is two hops.
+
+**Live page:** https://jy00295005.github.io/resnet-citation-tree/
+
+## How it is built
+
+| Step | Script | Output |
+|---|---|---|
+| Fetch the two citation layers from OpenAlex | `scripts/fetch.py` | `data/data.json` |
+| Clean, categorise, lay out in 3D | `scripts/prep.py` | `data/tree.json` |
+| Inline the data into the page | `scripts/build.py` | `docs/index.html` |
+
+- Layer 1 is the 45 most-cited works citing ResNet; layer 2 is the 7 most-cited works citing each of those. 156 papers, 508 citation links.
+- Research areas and short display names are curated by hand in `data/categories.tsv`, one row per paper.
+- The page is a single file using Three.js 0.160 from jsDelivr.
+
+## Data
+
+[OpenAlex](https://openalex.org) (CC0), queried 12 December 2026. Keeping only the most-cited
+works at each step favours surveys and landmark papers, and OpenAlex reference lists are
+incomplete, so some links are missing.
